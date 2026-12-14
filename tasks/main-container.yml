@@ -48,6 +48,8 @@
     name: "{{ gitlab_runner_container_name }}"
     image: "{{ gitlab_runner_container_image }}:{{ gitlab_runner_container_tag }}"
     restart_policy: "{{ gitlab_runner_container_restart_policy }}"
+    env:
+      DUMB_INIT_SETSID: "0"
     mounts:
       - type: bind
         source: "{{ gitlab_runner_container_mount_path }}"

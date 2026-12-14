@@ -162,6 +162,7 @@
         target: /etc/gitlab-runner
     cleanup: true
     auto_remove: true
+    detach: false
     network_mode: "{{ gitlab_runner_container_network }}"
   when:
     - actual_gitlab_runner_name not in registered_gitlab_runner_names
