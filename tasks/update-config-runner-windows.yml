@@ -1,4 +1,6 @@
 ---
+# The section was split off config.toml at its [[runners]] header, so the
+# header goes back in on every run: not a change of the runner's settings.
 - name: "Set '[[runners]]' section {{ runn_name_prefix }}"
   community.windows.win_lineinfile:
     dest: "{{ temp_runner_config.path }}"
@@ -8,7 +10,7 @@
     insertbefore: ^\s*name =
     backrefs: false
   check_mode: false
-  notify: restart_gitlab_runner_windows
+  changed_when: false
 
 - name: "Set concurrent limit option {{ runn_name_prefix }}"
   community.windows.win_lineinfile:
@@ -419,6 +421,7 @@
 
 - name: "Remove empty lines"
   ansible.windows.win_shell: (Get-Content {{ temp_runner_config.path }}) | ? {$_.trim() -ne "" } | Set-Content {{ temp_runner_config.path }}
+  changed_when: false  # a temporary copy of the section
 
 - name: "Configure runner"
   ansible.builtin.include_tasks: section-config-runner-windows.yml
