@@ -48,6 +48,7 @@
             state: file
             suffix: temp
           register: config_toml_temp
+          changed_when: false
 
         - name: "(Windows) Write global config to file"
           community.windows.win_lineinfile:
@@ -61,6 +62,7 @@
             state: file
             suffix: temp
           register: runners_config_toml_temp
+          changed_when: false
 
         - name: "(Windows) Assemble runners files in config dir"
           ansible.windows.win_shell: dir -rec | gc | out-file "{{ runners_config_toml_temp.path }}"
@@ -73,6 +75,7 @@
             state: file
             suffix: .toml
           register: config_toml_new
+          changed_when: false
 
         - name: "(Windows) Assemble new config.toml"
           ansible.windows.win_shell: gc "{{ config_toml_temp.path }}","{{ runners_config_toml_temp.path }}" | Set-Content "{{ config_toml_new.path }}"
@@ -91,6 +94,7 @@
             src: "{{ config_toml_new.path }}"
             dest: "{{ gitlab_runner_config_file }}"
             remote_src: true
+          notify: restart_gitlab_runner_windows
 
   always:
     # They hold the runner tokens.
