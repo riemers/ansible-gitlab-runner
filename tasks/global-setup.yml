@@ -20,6 +20,7 @@
   ansible.builtin.lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
     validate: "{{ gitlab_runner_config_validate_command }}"
+    backup: "{{ gitlab_runner_config_backup | bool }}"
     regexp: ^(\s*)concurrent =
     line: \1concurrent = {{ gitlab_runner_concurrent }}
     state: present
@@ -34,6 +35,7 @@
   ansible.builtin.lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
     validate: "{{ gitlab_runner_config_validate_command }}"
+    backup: "{{ gitlab_runner_config_backup | bool }}"
     regexp: ^check_interval =
     line: check_interval = {{ gitlab_runner_check_interval }}
     insertafter: \s*concurrent.*
@@ -48,6 +50,7 @@
   ansible.builtin.lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
     validate: "{{ gitlab_runner_config_validate_command }}"
+    backup: "{{ gitlab_runner_config_backup | bool }}"
     regexp: ^listen_address =
     line: listen_address = "{{ gitlab_runner_listen_address }}"
     insertafter: \s*concurrent.*
@@ -63,6 +66,7 @@
   ansible.builtin.lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
     validate: "{{ gitlab_runner_config_validate_command }}"
+    backup: "{{ gitlab_runner_config_backup | bool }}"
     regexp: ^log_format =
     line: log_format = "{{ gitlab_runner_log_format | default("runner") }}"
     insertbefore: BOF
@@ -78,6 +82,7 @@
   ansible.builtin.lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
     validate: "{{ gitlab_runner_config_validate_command }}"
+    backup: "{{ gitlab_runner_config_backup | bool }}"
     regexp: ^log_level =
     line: log_level = "{{ gitlab_runner_log_level }}"
     insertbefore: BOF
@@ -93,6 +98,7 @@
   ansible.builtin.lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
     validate: "{{ gitlab_runner_config_validate_command }}"
+    backup: "{{ gitlab_runner_config_backup | bool }}"
     regexp: ^sentry_dsn =
     line: sentry_dsn = "{{ gitlab_runner_sentry_dsn }}"
     insertafter: \s*concurrent.*
@@ -108,6 +114,7 @@
   ansible.builtin.lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
     validate: "{{ gitlab_runner_config_validate_command }}"
+    backup: "{{ gitlab_runner_config_backup | bool }}"
     regexp: ^(\s+)listen_address =
     line: '  listen_address = "{{ gitlab_runner_session_server_listen_address }}"'
     insertafter: ^\s*\[session_server\]
@@ -122,6 +129,7 @@
   ansible.builtin.lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
     validate: "{{ gitlab_runner_config_validate_command }}"
+    backup: "{{ gitlab_runner_config_backup | bool }}"
     regexp: ^\s*advertise_address =
     line: '  advertise_address = "{{ gitlab_runner_session_server_advertise_address }}"'
     insertafter: ^\s*\[session_server\]
@@ -136,6 +144,7 @@
   ansible.builtin.lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
     validate: "{{ gitlab_runner_config_validate_command }}"
+    backup: "{{ gitlab_runner_config_backup | bool }}"
     regexp: ^\s*session_timeout =
     line: "  session_timeout = {{ gitlab_runner_session_server_session_timeout }}"
     insertafter: ^\s*\[session_server\]
@@ -148,3 +157,24 @@
   notify:
     - restart_gitlab_runner
     - restart_gitlab_runner_macos
+
+# Copies of config.toml the role made (gitlab_runner_config_backup), by the
+# name Ansible gives them: config.toml.<pid>.<YYYY-MM-DD@HH:MM:SS>~.
+- name: "Find old backups of config.toml"
+  ansible.builtin.find:
+    paths: "{{ gitlab_runner_config_file | dirname }}"
+    patterns: '^{{ gitlab_runner_config_file | basename | regex_escape }}\.[0-9]+\.[0-9]{4}-[0-9]{2}-[0-9]{2}@[0-9]{2}:[0-9]{2}:[0-9]{2}~$'
+    use_regex: true
+    age: "{{ gitlab_runner_config_backup_max_age }}"
+  register: gitlab_runner_old_config_backups
+  become: "{{ gitlab_runner_system_mode }}"
+  when: gitlab_runner_config_backup_max_age | string | length > 0
+
+- name: "Remove old backups of config.toml"
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ gitlab_runner_old_config_backups.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path }}"
+  become: "{{ gitlab_runner_system_mode }}"
