@@ -77,10 +77,13 @@
     - gitlab_runner_exists
     - gitlab_runner_existing_version != gitlab_runner_wanted_version or gitlab_runner_wanted_version == 'latest'
   block:
+    # Read-only, so it runs in check mode too: the graceful upgrade decision
+    # below depends on it.
     - name: "(MacOS) Check GitLab Runner status before upgrade"
       ansible.builtin.command: "{{ gitlab_runner_executable }} status"
       register: gitlab_runner_status
       changed_when: false
+      check_mode: false
       failed_when: >
         'Service is running' not in (gitlab_runner_status.stdout ~ gitlab_runner_status.stderr)
         and 'Service has stopped' not in (gitlab_runner_status.stdout ~ gitlab_runner_status.stderr)
