@@ -14,6 +14,7 @@
 - name: "(Windows) Set concurrent option"
   community.windows.win_lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
+    validate: "{{ gitlab_runner_config_validate_command }}"
     regexp: ^(\s*)concurrent =.*
     line: $1concurrent = {{ gitlab_runner_concurrent }}
     state: present
@@ -26,6 +27,7 @@
 - name: "(Windows) Set check_interval option"
   community.windows.win_lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
+    validate: "{{ gitlab_runner_config_validate_command }}"
     regexp: ^check_interval =.*
     line: check_interval = {{ gitlab_runner_check_interval }}
     insertafter: \s*concurrent.*
@@ -38,6 +40,7 @@
 - name: "(Windows) Add listen_address to config"
   community.windows.win_lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
+    validate: "{{ gitlab_runner_config_validate_command }}"
     regexp: ^listen_address =.*
     line: listen_address = "{{ gitlab_runner_listen_address }}"
     insertafter: \s*concurrent.*
@@ -50,6 +53,7 @@
 - name: "(Windows) Add sentry dsn to config"
   community.windows.win_lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
+    validate: "{{ gitlab_runner_config_validate_command }}"
     regexp: ^sentry_dsn =.*
     line: sentry_dsn = "{{ gitlab_runner_sentry_dsn }}"
     insertafter: \s*concurrent.*
@@ -63,6 +67,7 @@
 - name: "(Windows) Add session server listen_address to config"
   community.windows.win_lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
+    validate: "{{ gitlab_runner_config_validate_command }}"
     regexp: ^(\s+)listen_address =
     line: '  listen_address = "{{ gitlab_runner_session_server_listen_address }}"'
     insertafter: ^\s*\[session_server\]
@@ -75,6 +80,7 @@
 - name: "(Windows) Add session server advertise_address to config"
   community.windows.win_lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
+    validate: "{{ gitlab_runner_config_validate_command }}"
     regexp: ^\s*advertise_address =
     line: '  advertise_address = "{{ gitlab_runner_session_server_advertise_address }}"'
     insertafter: ^\s*\[session_server\]
@@ -87,6 +93,7 @@
 - name: "(Windows) Add session server session_timeout to config"
   community.windows.win_lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
+    validate: "{{ gitlab_runner_config_validate_command }}"
     regexp: ^\s*session_timeout =
     line: "  session_timeout = {{ gitlab_runner_session_server_session_timeout }}"
     insertafter: ^\s*\[session_server\]

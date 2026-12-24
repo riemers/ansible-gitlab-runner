@@ -33,36 +33,74 @@
     index_var: runner_config_index
     loop_var: runner_config
 
-- name: "(Windows) Assemble new config.toml"
-  when: not ansible_check_mode
+# The new config.toml is assembled in a temporary file, checked with
+# gitlab_runner_config_validate_command and copied over config.toml only when
+# it differs: a running GitLab Runner re-reads config.toml by itself, so it
+# never sees a broken or half-written file, and an unchanged file is not
+# rewritten.
+- name: "(Windows) Assemble, check and install the new config.toml"
   block:
-    - name: "(Windows) Create temporary file config.toml"
-      ansible.windows.win_tempfile:
-        state: file
-        suffix: temp
-      register: config_toml_temp
+    - name: "(Windows) Assemble and check the new config.toml"
+      when: not ansible_check_mode
+      block:
+        - name: "(Windows) Create temporary file config.toml"
+          ansible.windows.win_tempfile:
+            state: file
+            suffix: temp
+          register: config_toml_temp
 
-    - name: "(Windows) Write global config to file"
-      community.windows.win_lineinfile:
-        insertbefore: BOF
-        path: "{{ config_toml_temp.path }}"
-        line: "{{ runner_global_config }}"
+        - name: "(Windows) Write global config to file"
+          community.windows.win_lineinfile:
+            insertbefore: BOF
+            path: "{{ config_toml_temp.path }}"
+            line: "{{ runner_global_config }}"
+          changed_when: false
 
-    - name: "(Windows) Create temporary file runners-config.toml"
-      ansible.windows.win_tempfile:
-        state: file
-        suffix: temp
-      register: runners_config_toml_temp
+        - name: "(Windows) Create temporary file runners-config.toml"
+          ansible.windows.win_tempfile:
+            state: file
+            suffix: temp
+          register: runners_config_toml_temp
 
-    - name: "(Windows) Assemble runners files in config dir"
-      ansible.windows.win_shell: dir -rec | gc | out-file "{{ runners_config_toml_temp.path }}"
-      args:
-        chdir: "{{ temp_runner_config_dir.path }}"
+        - name: "(Windows) Assemble runners files in config dir"
+          ansible.windows.win_shell: dir -rec | gc | out-file "{{ runners_config_toml_temp.path }}"
+          args:
+            chdir: "{{ temp_runner_config_dir.path }}"
+          changed_when: false
 
-    - name: "(Windows) Assemble new config.toml"
-      ansible.windows.win_shell: gc "{{ config_toml_temp.path }}","{{ runners_config_toml_temp.path }}" | Set-Content "{{ gitlab_runner_config_file }}"
-    - name: "(Windows) Verify config"
-      no_log: "{{ gitlab_runner_no_log_secrets | default(false) }}"
-      ansible.windows.win_command: "{{ gitlab_runner_executable }} verify"
-      args:
-        chdir: "{{ gitlab_runner_config_file_location }}"
+        - name: "(Windows) Create temporary file for the new config.toml"
+          ansible.windows.win_tempfile:
+            state: file
+            suffix: .toml
+          register: config_toml_new
+
+        - name: "(Windows) Assemble new config.toml"
+          ansible.windows.win_shell: gc "{{ config_toml_temp.path }}","{{ runners_config_toml_temp.path }}" | Set-Content "{{ config_toml_new.path }}"
+          changed_when: false
+
+        - name: "(Windows) Check the new config.toml"
+          no_log: "{{ gitlab_runner_no_log_secrets | default(false) }}"
+          ansible.windows.win_command: >-
+            {{ gitlab_runner_config_validate_command | replace('%s', '"' ~ config_toml_new.path ~ '"') }}
+          args:
+            chdir: "{{ gitlab_runner_config_file_location }}"
+          changed_when: false
+
+        - name: "(Windows) Install the new config.toml"
+          ansible.windows.win_copy:
+            src: "{{ config_toml_new.path }}"
+            dest: "{{ gitlab_runner_config_file }}"
+            remote_src: true
+
+  always:
+    # They hold the runner tokens.
+    - name: "(Windows) Remove the temporary files"
+      ansible.windows.win_file:
+        path: "{{ item }}"
+        state: absent
+      loop: >-
+        {{ [temp_runner_config_dir | default({}), config_toml_temp | default({}),
+            runners_config_toml_temp | default({}), config_toml_new | default({})]
+           | selectattr('path', 'defined') | map(attribute='path') | list }}
+      check_mode: false
+      changed_when: false

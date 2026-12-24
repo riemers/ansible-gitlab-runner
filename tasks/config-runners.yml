@@ -19,23 +19,36 @@
   check_mode: false
   changed_when: false
 
-- name: "Write config section for each runner"
-  vars:
-    conf_name_prefix: "conf[{{ (runner_config_index | int) + 1 }}/{{ runner_configs | length }}]:"
-  ansible.builtin.include_tasks: config-runner.yml
-  loop: "{{ runner_configs }}"
-  loop_control:
-    index_var: runner_config_index
-    loop_var: runner_config
-  no_log: "{{ gitlab_runner_no_log_secrets | default(false) }}"
+- name: "Write and assemble the runner sections"
+  block:
+    - name: "Write config section for each runner"
+      vars:
+        conf_name_prefix: "conf[{{ (runner_config_index | int) + 1 }}/{{ runner_configs | length }}]:"
+      ansible.builtin.include_tasks: config-runner.yml
+      loop: "{{ runner_configs }}"
+      loop_control:
+        index_var: runner_config_index
+        loop_var: runner_config
+      no_log: "{{ gitlab_runner_no_log_secrets | default(false) }}"
 
-- name: "Assemble new config.toml"
-  ansible.builtin.assemble:
-    src: "{{ temp_runner_config_dir.path }}"
-    dest: "{{ gitlab_runner_config_file }}"
-    delimiter: "[[runners]]\\n"
-    backup: true
-    validate: "{{ gitlab_runner_executable }} verify -c %s"
-    mode: "0600"
-  become: "{{ gitlab_runner_system_mode }}"
-  diff: "{{ gitlab_runner_show_config_diff | bool }}"
+    # Checked with gitlab_runner_config_validate_command before it replaces
+    # config.toml.
+    - name: "Assemble new config.toml"
+      ansible.builtin.assemble:
+        src: "{{ temp_runner_config_dir.path }}"
+        dest: "{{ gitlab_runner_config_file }}"
+        delimiter: "[[runners]]\\n"
+        backup: true
+        validate: "{{ gitlab_runner_config_validate_command }}"
+        mode: "0600"
+      become: "{{ gitlab_runner_system_mode }}"
+      diff: "{{ gitlab_runner_show_config_diff | bool }}"
+
+  always:
+    # It holds the runner tokens.
+    - name: "Remove temporary directory"
+      ansible.builtin.file:
+        path: "{{ temp_runner_config_dir.path }}"
+        state: absent
+      check_mode: false
+      changed_when: false
