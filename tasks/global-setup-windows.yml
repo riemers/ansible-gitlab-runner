@@ -60,6 +60,20 @@
     - restart_gitlab_runner_macos
     - restart_gitlab_runner_windows
 
+# A config.toml written before any runner was registered has no
+# [session_server] table, and the keys below would land at the top level,
+# where GitLab Runner ignores them (and `gitlab-runner lint` rejects them).
+- name: "(Windows) Add session server section to config"
+  community.windows.win_lineinfile:
+    dest: "{{ gitlab_runner_config_file }}"
+    regexp: ^\[session_server\]
+    line: "[session_server]"
+  when: >-
+    gitlab_runner_session_server_listen_address | length > 0
+    or gitlab_runner_session_server_advertise_address | length > 0
+    or (gitlab_runner_session_server_session_timeout is defined
+        and gitlab_runner_session_server_session_timeout > 0)
+
 - name: "(Windows) Add session server listen_address to config"
   community.windows.win_lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
