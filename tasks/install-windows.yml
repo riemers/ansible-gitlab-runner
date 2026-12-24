@@ -52,17 +52,17 @@
         - gitlab_runner_windows_service_user | length > 0
         - gitlab_runner_windows_service_password | length > 0
 
-- name: "(Windows) Make sure runner is stopped"
-  ansible.windows.win_command: "{{ gitlab_runner_executable }} stop"
-  failed_when: false
-  when:
-    - gitlab_runner_exists
-
 - name: "(Windows) UPGRADE GitLab Runner for Windows"
   when:
     - gitlab_runner_exists
     - gitlab_runner_existing_version != gitlab_runner_wanted_version or gitlab_runner_wanted_version == 'latest'
   block:
+    # A running service locks the executable. Stop it only here, so that a
+    # run without an upgrade does not interrupt running jobs.
+    - name: "(Windows) Stop GitLab Runner before replacing the executable"
+      ansible.windows.win_command: "{{ gitlab_runner_executable }} stop"
+      failed_when: false
+
     - name: "(Windows) Download GitLab Runner"
       ansible.windows.win_get_url:
         url: "{{ gitlab_runner_download_url }}"
