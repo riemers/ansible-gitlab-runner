@@ -117,6 +117,20 @@ gitlab_runner_restart_state: restarted
 # systemd service kill timeout (time to wait for running jobs on stop)
 gitlab_runner_timeout_stop_seconds: 7200
 
+# Upgrade a running GitLab Runner on macOS and Windows without interrupting
+# its jobs: the new executable goes in place under the running runner, which
+# is then stopped gracefully (it takes no new jobs and exits once the running
+# ones finish) and starts again from the new executable - on macOS launchd
+# restarts it, on Windows a background task does. The play does not wait for
+# the jobs. Linux packages stop the service gracefully already (see
+# gitlab_runner_timeout_stop_seconds).
+gitlab_runner_graceful_upgrade: false
+
+# Windows, graceful upgrade: how long (seconds) the background task waits for
+# the running jobs before it gives up; the runner then stops once its jobs
+# finish and the next run of the role starts it.
+gitlab_runner_windows_graceful_restart_timeout: 86400
+
 # default value for log_format
 # gitlab_runner_log_format: runner
 

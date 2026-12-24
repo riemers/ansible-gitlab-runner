@@ -85,9 +85,20 @@
         'Service is running' not in (gitlab_runner_status.stdout ~ gitlab_runner_status.stderr)
         and 'Service has stopped' not in (gitlab_runner_status.stdout ~ gitlab_runner_status.stderr)
 
+    - name: "(MacOS) Set fact -> gitlab_runner_macos_graceful_upgrade"
+      ansible.builtin.set_fact:
+        gitlab_runner_macos_graceful_upgrade: >-
+          {{ gitlab_runner_graceful_upgrade | bool
+             and 'Service is running' in (gitlab_runner_status.stdout ~ gitlab_runner_status.stderr) }}
+
+    # A graceful upgrade replaces the executable under the running runner:
+    # get_url and Homebrew put the new file in place with a rename, which the
+    # running process does not notice.
     - name: "(MacOS) Stop GitLab Runner"
       ansible.builtin.command: "{{ gitlab_runner_executable }} stop"
-      when: "'Service has stopped' not in gitlab_runner_status.stderr"
+      when:
+        - "'Service has stopped' not in gitlab_runner_status.stderr"
+        - not gitlab_runner_macos_graceful_upgrade
 
     - name: "(MacOS) Download GitLab Runner"
       when: not gitlab_runner_macos_install_from_homebrew
@@ -115,3 +126,15 @@
 
     - name: "(MacOS) Start GitLab Runner"
       ansible.builtin.command: "{{ gitlab_runner_executable }} start"
+      when: not gitlab_runner_macos_graceful_upgrade
+
+    # SIGQUIT is GitLab Runner's graceful shutdown: it takes no new jobs and
+    # exits once the running ones finish. launchd keeps the service alive
+    # (KeepAlive), so it then starts it again from the new executable. The
+    # play does not wait for the jobs.
+    - name: "(MacOS) Restart GitLab Runner once its jobs finish"
+      ansible.builtin.command: >-
+        launchctl kill SIGQUIT
+        {{ 'system' if gitlab_runner_system_mode else 'gui/' ~ ansible_facts['user_uid'] }}/{{ gitlab_runner_package_name }}
+      become: "{{ gitlab_runner_system_mode }}"
+      when: gitlab_runner_macos_graceful_upgrade
