@@ -114,6 +114,13 @@ gitlab_runner_container_published_ports: []
 # default state to restart
 gitlab_runner_restart_state: restarted
 
+# Restart GitLab Runner when the role changes config.toml (the restart
+# handlers are notified only by such changes). GitLab Runner re-reads
+# config.toml by itself within seconds and applies every setting but
+# listen_address without a restart, so set this to false to leave a running
+# runner and its jobs alone.
+gitlab_runner_restart_on_config_change: true
+
 # systemd service kill timeout (time to wait for running jobs on stop)
 gitlab_runner_timeout_stop_seconds: 7200
 
