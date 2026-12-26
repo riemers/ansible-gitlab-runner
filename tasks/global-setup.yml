@@ -98,6 +98,21 @@
     - restart_gitlab_runner
     - restart_gitlab_runner_macos
 
+# A config.toml written before any runner was registered has no
+# [session_server] table, and the keys below would land at the top level,
+# where GitLab Runner ignores them (and `gitlab-runner lint` rejects them).
+- name: "Add session server section to config"
+  ansible.builtin.lineinfile:
+    dest: "{{ gitlab_runner_config_file }}"
+    regexp: ^\[session_server\]
+    line: "[session_server]"
+  become: "{{ gitlab_runner_system_mode }}"
+  when: >-
+    gitlab_runner_session_server_listen_address | length > 0
+    or gitlab_runner_session_server_advertise_address | length > 0
+    or (gitlab_runner_session_server_session_timeout is defined
+        and gitlab_runner_session_server_session_timeout > 0)
+
 - name: "Add session server listen_address to config"
   ansible.builtin.lineinfile:
     dest: "{{ gitlab_runner_config_file }}"
