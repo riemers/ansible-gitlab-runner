@@ -78,6 +78,23 @@ gitlab_runner_keyring_path: /etc/apt/keyrings/runner_gitlab-runner-archive-keyri
 gitlab_runner_config_update_mode: by_config_toml
 gitlab_unregister_runner_executors_which_are_not_longer_configured: false
 
+# Command that checks a new config.toml before it replaces the current one
+# (by_config_toml mode); %s is the new file. The default, verify, asks GitLab
+# about every runner in the file. "<gitlab_runner_executable> lint -c %s"
+# (GitLab Runner 19.3.0 or later) checks the syntax, unknown keys and value
+# types offline instead.
+gitlab_runner_config_validate_command: "{{ gitlab_runner_executable }} verify -c %s"
+
+# Keep a copy of config.toml before each change the role makes to it, next to
+# it, on every platform: config.toml.<pid>.<date>~ (Linux, macOS) or
+# config.toml.<pid>.<date>.bak (Windows). The copies hold the runner tokens;
+# set false to keep none.
+gitlab_runner_config_backup: true
+# Remove such copies older than this (find/win_find age: 30d, 4w, ...), also
+# when gitlab_runner_config_backup is false; an empty string keeps them all.
+# Other files next to config.toml are left alone.
+gitlab_runner_config_backup_max_age: 30d
+
 # The credentials for the Windows user used to run the gitlab-runner service.
 # Those credentials will be passed to `gitlab-runner.exe install`.
 # https://docs.gitlab.com/runner/install/windows.html
