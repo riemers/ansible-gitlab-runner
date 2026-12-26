@@ -38,11 +38,27 @@
   ansible.builtin.include_tasks: config-runners-windows.yml
   when: gitlab_runner_config_update_mode == 'by_config_toml'
 
+- name: "(Windows) Check whether GitLab Runner is running"
+  ansible.windows.win_command: "{{ gitlab_runner_executable }} status"
+  args:
+    chdir: "{{ gitlab_runner_config_file_location }}"
+  register: gitlab_runner_windows_status
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: gitlab_runner_windows_start_runner
+
+# Only a stopped service is started: GitLab Runner re-reads config.toml by
+# itself, so a running one is left alone and keeps its jobs. After a graceful
+# upgrade the service is stopping in the background and starts by itself.
 - name: "(Windows) Start GitLab Runner"
   ansible.windows.win_command: "{{ gitlab_runner_executable }} start"
   args:
     chdir: "{{ gitlab_runner_config_file_location }}"
-  when: gitlab_runner_windows_start_runner
+  when:
+    - gitlab_runner_windows_start_runner
+    - gitlab_runner_windows_status.rc != 0
+    - not gitlab_runner_windows_graceful_upgrade | default(false)
 
 - name: "(Windows) Configure Gitlab Runner via template"
   ansible.builtin.include_tasks: template_config/main.yml
