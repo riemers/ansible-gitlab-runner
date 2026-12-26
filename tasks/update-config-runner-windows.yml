@@ -1,17 +1,4 @@
 ---
-# The section was split off config.toml at its [[runners]] header, so the
-# header goes back in on every run: not a change of the runner's settings.
-- name: "Set '[[runners]]' section {{ runn_name_prefix }}"
-  community.windows.win_lineinfile:
-    dest: "{{ temp_runner_config.path }}"
-    regexp: \n
-    line: "[[runners]]"
-    state: present
-    insertbefore: ^\s*name =
-    backrefs: false
-  check_mode: false
-  changed_when: false
-
 - name: "Set concurrent limit option {{ runn_name_prefix }}"
   community.windows.win_lineinfile:
     dest: "{{ temp_runner_config.path }}"
