@@ -33,7 +33,7 @@
     src: "{{ temp_runner_config_dir.path }}"
     dest: "{{ gitlab_runner_config_file }}"
     delimiter: "[[runners]]\\n"
-    backup: true
+    backup: "{{ gitlab_runner_config_backup | bool }}"
     validate: |
       docker run -i --rm -v %s:/gitlab-runner.conf
       {{ gitlab_runner_container_image }}:{{ gitlab_runner_container_tag }}

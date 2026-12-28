@@ -41,6 +41,9 @@ Role Variables
   - Set to `by_registering` if changes should be applied by unregistering and re-registering the runner when configuration changes.
   - Set to `by_template` if changes for all runners should directly be written in the `config.toml` file. This method is faster than `by_config_toml`. From the original `config.toml` it reads only 3 fields per runner: `id`, `token_obtained_at` and `token_expires_at`.
   All other content from the file is ignored
+- `gitlab_runner_config_validate_command` - In `by_config_toml` mode, the command that checks a new `config.toml` before it replaces the current one, on every platform; `%s` is the new file (default: `<gitlab_runner_executable> verify -c %s`, which asks GitLab about every runner in the file). With GitLab Runner 19.3.0 or later, `"{{ gitlab_runner_executable }} lint -c %s"` checks the syntax, unknown keys and value types offline instead.
+- `gitlab_runner_config_backup` - Keep a copy of `config.toml` before each change the role makes to it, next to it, on every platform (default: `true`): `config.toml.<pid>.<date>~` on Linux and macOS, `config.toml.<pid>.<date>.bak` on Windows. The copies hold the runner tokens; set `false` to keep none.
+  - `gitlab_runner_config_backup_max_age` - Remove such copies older than this (default: `30d`; `find`/`win_find` age format such as `30d` or `4w`), also when backups are off; an empty string keeps them all. Other files next to `config.toml` are left alone.
 - `gitlab_unregister_runner_executors_which_are_not_longer_configured` - Set to `true` if executors should be unregistered from a runner when they are no longer configured in Ansible. Default: `false`.
 
 See the [defaults/main.yml](https://github.com/riemers/ansible-gitlab-runner/blob/master/defaults/main.yml) file for a list of all possible options that can be passed to a runner registration command.
