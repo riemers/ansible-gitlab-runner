@@ -1167,6 +1167,9 @@
     - '{{ gitlab_runner.builds_dir | default("") }}'
     - '{{ gitlab_runner.cache_dir | default("") }}'
   when: (item | length > 0) and gitlab_runner_verify_directories
+  # The directories belong to the runtime owner, often under a root-owned
+  # parent: without root this fails when the play itself does not become.
+  become: "{{ gitlab_runner_system_mode }}"
 
 - name: "Ensure directory access test {{ runn_name_prefix }}"
   ansible.builtin.command: test -r {{ item }}
