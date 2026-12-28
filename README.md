@@ -38,6 +38,7 @@ Role Variables
   - Set to `/etc/apt/keyrings/runner_gitlab-runner-archive-keyring.gpg` (default) if using APT > 1.1
   - Set to `/etc/apt/trusted.gpg.d/runner_gitlab-runner.gpg` if using legacy APT < 1.1)
   - Set to custom path if you expect a different location for the keyring
+- `gitlab_runner_restart_on_config_change` - Restart GitLab Runner when the role changes `config.toml` (default: `true`). GitLab Runner [re-reads `config.toml` by itself](https://docs.gitlab.com/runner/configuration/advanced-configuration/) and applies every setting except `listen_address` without a restart, so `false` keeps a running runner and its jobs untouched.
 - `gitlab_runner_config_update_mode` - Defines how configuration updates are applied:
   - Set to `by_config_toml` (default) to apply configuration changes directly by updating the `config.toml` file.
   - Set to `by_registering` if changes should be applied by unregistering and re-registering the runner when configuration changes.
