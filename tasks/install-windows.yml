@@ -52,19 +52,76 @@
         - gitlab_runner_windows_service_user | length > 0
         - gitlab_runner_windows_service_password | length > 0
 
-- name: "(Windows) Make sure runner is stopped"
-  ansible.windows.win_command: "{{ gitlab_runner_executable }} stop"
-  failed_when: false
-  when:
-    - gitlab_runner_exists
-
 - name: "(Windows) UPGRADE GitLab Runner for Windows"
   when:
     - gitlab_runner_exists
     - gitlab_runner_existing_version != gitlab_runner_wanted_version or gitlab_runner_wanted_version == 'latest'
   block:
+    - name: "(Windows) Check whether GitLab Runner is running before the upgrade"
+      ansible.windows.win_command: "{{ gitlab_runner_executable }} status"
+      args:
+        chdir: "{{ gitlab_runner_config_file_location }}"
+      register: gitlab_runner_windows_upgrade_status
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: "(Windows) Set fact -> gitlab_runner_windows_graceful_upgrade"
+      ansible.builtin.set_fact:
+        gitlab_runner_windows_graceful_upgrade: "{{ gitlab_runner_graceful_upgrade | bool and gitlab_runner_windows_upgrade_status.rc == 0 }}"
+
+    # A running service locks the executable. Stop it only here, so that a
+    # run without an upgrade does not interrupt running jobs.
+    - name: "(Windows) Stop GitLab Runner before replacing the executable"
+      ansible.windows.win_command: "{{ gitlab_runner_executable }} stop"
+      failed_when: false
+      when: not gitlab_runner_windows_graceful_upgrade
+
     - name: "(Windows) Download GitLab Runner"
       ansible.windows.win_get_url:
         url: "{{ gitlab_runner_download_url }}"
         dest: "{{ gitlab_runner_executable }}"
         force: true
+      when: not gitlab_runner_windows_graceful_upgrade
+
+    - name: "(Windows) Upgrade GitLab Runner without interrupting its jobs"
+      when: gitlab_runner_windows_graceful_upgrade
+      block:
+        - name: "(Windows) Download GitLab Runner next to the running one"
+          ansible.windows.win_get_url:
+            url: "{{ gitlab_runner_download_url }}"
+            dest: "{{ gitlab_runner_executable }}.new"
+            force: true
+
+        # Windows lets a running executable be renamed, not overwritten.
+        - name: "(Windows) Put the new executable in place of the running one"
+          ansible.windows.win_powershell:
+            parameters:
+              Path: "{{ gitlab_runner_executable }}"
+            script: |
+              param([string]$Path)
+              $ErrorActionPreference = 'Stop'
+              Remove-Item -LiteralPath "$Path.old" -Force -ErrorAction SilentlyContinue
+              Move-Item -LiteralPath $Path -Destination "$Path.old"
+              Move-Item -LiteralPath "$Path.new" -Destination $Path
+          when: not ansible_check_mode
+
+        # On Windows a service stop is a graceful shutdown: GitLab Runner takes
+        # no new jobs and exits once the running ones finish, then the service
+        # starts again from the new executable. async with poll 0 runs this
+        # outside the WinRM session (Ansible starts it through Win32_Process),
+        # so it survives the end of the play, which does not wait for the jobs.
+        - name: "(Windows) Restart GitLab Runner once its jobs finish"
+          ansible.windows.win_powershell:
+            parameters:
+              Name: gitlab-runner
+              Old: "{{ gitlab_runner_executable }}.old"
+            script: |
+              param([string]$Name, [string]$Old)
+              $ErrorActionPreference = 'Stop'
+              Stop-Service -Name $Name
+              Start-Service -Name $Name
+              Remove-Item -LiteralPath $Old -Force -ErrorAction SilentlyContinue
+          async: "{{ gitlab_runner_windows_graceful_restart_timeout }}"
+          poll: 0
+          when: not ansible_check_mode

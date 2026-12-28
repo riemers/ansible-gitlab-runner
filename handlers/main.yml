@@ -1,6 +1,11 @@
 ---
 # The restart handlers below are notified only by changes to config.toml;
-# gitlab_runner_restart_on_config_change: false skips them.
+# gitlab_runner_restart_on_config_change: false skips them. On macOS and
+# Windows they are also skipped in a run that upgrades the runner gracefully
+# (gitlab_runner_graceful_upgrade), and on Windows while the service is still
+# stopping after such an upgrade in an earlier run: the new process reads the
+# new config.toml, and a restart now would interrupt the jobs the old one is
+# finishing.
 
 # non macOS
 - name: "Restart_gitlab_runner"
@@ -24,6 +29,7 @@
     - ansible_facts['os_family'] == 'Darwin'
     - gitlab_runner_macos_start_runner
     - gitlab_runner_restart_on_config_change | bool
+    - not gitlab_runner_macos_graceful_upgrade | default(false)
 
 - name: "Restart_gitlab_runner_windows"
   ansible.windows.win_command: "{{ gitlab_runner_executable }} restart"
@@ -34,6 +40,10 @@
     - ansible_facts['os_family'] == 'Windows'
     - gitlab_runner_windows_start_runner
     - gitlab_runner_restart_on_config_change | bool
+    - not gitlab_runner_windows_graceful_upgrade | default(false)
+    # Still stopping after a graceful upgrade of an earlier run: the
+    # background task of that run starts it again.
+    - gitlab_runner_windows_service_state | default('running') not in ['stop_pending', 'start_pending']
 
 # Container
 - name: "Restart_gitlab_runner_container"

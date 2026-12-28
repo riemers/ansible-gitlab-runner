@@ -12,7 +12,9 @@
   no_log: "{{ gitlab_runner_no_log_secrets | default(false) }}"
   ansible.windows.win_copy:
     dest: "{{ temp_runner_config.path }}"
-    content: "{{ runner_config }}"
+    # config.toml was split at the [[runners]] headers: each section gets its
+    # header back here, also one that gitlab_runner_runners does not list.
+    content: "[[runners]]{{ runner_config }}"
   check_mode: false
   changed_when: false
 
